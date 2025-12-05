@@ -1,3 +1,4 @@
+
 #include<LPC21xx.h>
 #include<string.h>
 #include "lcd.h"
@@ -10,7 +11,7 @@
 #include "arduino.h"
 #include "system_init.h"
 
-#define ENTRY_SW 0 //@P0.0 ENTRY
+// #define ENTRY_SW 0 //@P0.0 ENTRY
 #define EINT_SW 1  //@P0.1 EINT0
 
 #define EINT0_PIN_0_1 3
@@ -22,21 +23,12 @@ s32 hour=3,min=0,sec=0,date=28,month=11,year=2025,day=5,is_login,temp;
 s32 EnHr=2,EnMin=0,ExHr=8,ExMin=0;
 u32 key,i;
 
-cu8 EyeLUT[] = {0x00,0x0A,0x15,0x11,0x11,0x0E,0x00,0x00};
-cu8 LockLUT[]={0x0E,0x11,0x11,0x1F,0x1B,0x1B,0x1F,0x00};
-cu8 SuccessLUT[]={0x01,0x03,0x16,0x1C,0x08,0x00,0x00,0x00};
-cu8 WarningLUT[]={0x04,0x0E,0x0E,0x04,0x00,0x04,0x00,0x00};
-cu8 ClockLUT[]={0x0E,0x11,0x15,0x15,0x11,0x0E,0x00,0x00};
-
 void display_title(){
-    BuildCGRAM((u8*)LockLUT,8);
-    CmdLCD(GOTO_LINE1_POS0+1);
-    CharLCD(0);
     CmdLCD(GOTO_LINE1_POS0+3);
     StrLCD("TIME GUARD");
     CmdLCD(GOTO_LINE2_POS0);
     StrLCD(" ACCESS SHIELD  ");
-    delay_ms(1500);
+    delay_ms(1000);
     CmdLCD(CLEAR_LCD);
 }
 
@@ -59,53 +51,18 @@ u32 check_working_hours(){
 }
 
 u32 check_password(){
-    int visible = 0,j; 
     CmdLCD(CLEAR_LCD);
     i = 0;
     memset(pass, 0, sizeof(pass));
-    BuildCGRAM((u8 *)LockLUT, 8);
-    CmdLCD(GOTO_LINE1_POS0);
-    CharLCD(0);
-    CmdLCD(GOTO_LINE1_POS0 + 2);
+    CmdLCD(GOTO_LINE1_POS0 );
     StrLCD("ENTER PASSWORD");
-    BuildCGRAM((u8*)EyeLUT,8);
-    
-
-    while(i<4){
-        if((visible==0) && (i!=0)){
-            CmdLCD(GOTO_LINE2_POS0 + 11);
-            CharLCD(0);
-            CmdLCD(GOTO_LINE2_POS0 + 12);
-            StrLCD("SHOW");
-        }
-        else if((visible==1) && (i!=0)){
-            CmdLCD(GOTO_LINE2_POS0 + 11);
-            CharLCD(0);
-            CmdLCD(GOTO_LINE2_POS0 + 12);
-            StrLCD("HIDE");
-        }
+    while(1){
         CmdLCD(GOTO_LINE2_POS0 + i);
         key = KeyScan();
-        if(key == '+'){
-            while(ColScan()==0);
-            visible = !visible;
-            CmdLCD(GOTO_LINE2_POS0);
-            for(j = 0; j < i; j++){
-                if(visible)
-                    CharLCD(pass[j]);
-                else
-                    CharLCD('*'); 
-            }
-            CmdLCD(GOTO_LINE2_POS0 + i);
-            continue;
-        }
 
         if(key >= '0' && key <= '9'){
             pass[i] = key;
-            if (visible)
-                CharLCD(key); 
-            else
-                CharLCD('*');
+            CharLCD('*');
             i++;
         }
         else if((key == 'C')&&(i>0)){
@@ -115,30 +72,28 @@ u32 check_password(){
             CharLCD(' ');
             CmdLCD(GOTO_LINE2_POS0+i);
         }
+        else if(key=='+') break;
         while(ColScan()==0);
     }
     pass[i]='\0';
+    do{
+        key=KeyScan();
+        while(ColScan()==0);
+    }while(key!='+');
     if(strcmp(password,pass)==0){
         CmdLCD(CLEAR_LCD);
-        BuildCGRAM((u8 *)SuccessLUT, 8);
         CmdLCD(GOTO_LINE1_POS0);
-        CharLCD(0);
-        CmdLCD(GOTO_LINE1_POS0 + 2);
         StrLCD("LOGIN SUCCESS   ");
         IOCLR0 = 1<<2;
         IOSET0 = 1<<25;
         is_login=1;
         delay_ms(2000);
         CmdLCD(CLEAR_LCD);
-        
         return 1;
     }
     else{
         CmdLCD(CLEAR_LCD);
-        BuildCGRAM((u8*)WarningLUT,8);
         CmdLCD(GOTO_LINE1_POS0);
-        CharLCD(0);
-        CmdLCD(GOTO_LINE1_POS0 + 2);
         StrLCD("WRONG PASSWORD  ");
         delay_ms(2000);
         return 0;
@@ -159,11 +114,8 @@ void entry(){
             status = check_password();
             if(status==1) break;
             CmdLCD(CLEAR_LCD);
-            BuildCGRAM((u8*)WarningLUT,8);
-            CmdLCD(GOTO_LINE1_POS0);
-            CharLCD(0);
             if(count!=3){
-                CmdLCD(GOTO_LINE1_POS0+2);
+                CmdLCD(GOTO_LINE1_POS0);
                 StrLCD("TRY AGAIN");
             }
             delay_ms(1000);
@@ -176,6 +128,7 @@ void entry(){
             CmdLCD(GOTO_LINE2_POS0);
             StrLCD("  LOGIN FAILED  ");
             delay_ms(1000);
+            CmdLCD(CLEAR_LCD);
         }
     }
 }
@@ -184,11 +137,9 @@ void change_time(){
     u8 str[4];
     s32 var;
     CmdLCD(CLEAR_LCD);
-    BuildCGRAM((u8 *)ClockLUT, 8);
     do{
+       
         CmdLCD(GOTO_LINE1_POS0);
-        CharLCD(0);
-        CmdLCD(GOTO_LINE1_POS0+2);
         StrLCD("SET HOURS-HH");
         temp=0;
         CmdLCD(GOTO_LINE2_POS0+temp);
@@ -206,6 +157,9 @@ void change_time(){
                 CharLCD(' ');
                 CmdLCD(GOTO_LINE2_POS0  + temp);
             }
+            else if(key=='+'&& temp > 0){
+                break;
+            }
             while (ColScan() == 0);
         }
         str[temp] = '\0';
@@ -216,8 +170,6 @@ void change_time(){
     CmdLCD(CLEAR_LCD);
     do{
         CmdLCD(GOTO_LINE1_POS0);
-        CharLCD(0);
-        CmdLCD(GOTO_LINE1_POS0+2);
         StrLCD("SET MINUTES-MM");
         temp=0;
         CmdLCD(GOTO_LINE2_POS0+temp);
@@ -235,6 +187,9 @@ void change_time(){
                 CharLCD(' ');
                 CmdLCD(GOTO_LINE2_POS0  + temp);
             }
+            else if(key=='+'&& temp > 0){
+                break;
+            }
             while (ColScan() == 0);
         }
         str[temp] = '\0'; 
@@ -245,8 +200,6 @@ void change_time(){
     CmdLCD(CLEAR_LCD);
     do{
         CmdLCD(GOTO_LINE1_POS0);
-        CharLCD(0);
-        CmdLCD(GOTO_LINE1_POS0+2);
         StrLCD("SET SECONDS-SS");
         temp=0;
         CmdLCD(GOTO_LINE2_POS0+temp);
@@ -264,6 +217,9 @@ void change_time(){
                 CharLCD(' ');
                 CmdLCD(GOTO_LINE2_POS0  + temp);
             }
+            else if(key=='+' && temp > 0){
+                break;
+            }
             while (ColScan() == 0);
         }
         str[temp] = '\0'; 
@@ -278,51 +234,17 @@ void change_time(){
     StrLCD("                ");
 }
 void change_password(){
-    int visible = 0,j; 
     i = 0;
     CmdLCD(CLEAR_LCD);
-    BuildCGRAM((u8 *)LockLUT, 8);
-    CmdLCD(GOTO_LINE1_POS0);
-    CharLCD(0);
     CmdLCD(GOTO_LINE1_POS0+2);
     StrLCD("NEW PASSWORD");
-
-    BuildCGRAM((u8*)EyeLUT,8);
-    while(i<4){
-        if((visible==0) && (i!=0)){
-            CmdLCD(GOTO_LINE2_POS0 + 11);
-            CharLCD(0);
-            CmdLCD(GOTO_LINE2_POS0 + 12);
-            StrLCD("SHOW");
-        }
-        else if((visible==1) && (i!=0)){
-            CmdLCD(GOTO_LINE2_POS0 + 11);
-            CharLCD(0);
-            CmdLCD(GOTO_LINE2_POS0 + 12);
-            StrLCD("HIDE");
-        }
+    // while(i<4){
+    while(1){
         CmdLCD(GOTO_LINE2_POS0 + i);
         key = KeyScan();
-        if(key == '+'){
-            while(ColScan()==0);
-            visible = !visible;
-            CmdLCD(GOTO_LINE2_POS0);
-            for(j = 0; j < i; j++){
-                if(visible)
-                    CharLCD(pass[j]);
-                else
-                    CharLCD('*'); 
-            }
-            CmdLCD(GOTO_LINE2_POS0 + i);
-            continue;
-        }
-
         if(key >= '0' && key <= '9'){
             pass[i] = key;
-            if (visible)
-                CharLCD(key); 
-            else
-                CharLCD('*');
+            CharLCD('*');
             i++;
         }
         else if((key == 'C')&&(i>0)){
@@ -332,9 +254,14 @@ void change_password(){
             CharLCD(' ');
             CmdLCD(GOTO_LINE2_POS0+i);
         }
+        else if(key=='+') break;
         while(ColScan()==0);
     }
     pass[i]='\0';
+    do{
+        key=KeyScan();
+        while(ColScan()==0);
+    }while(key!='+');
     if (strcmp(password, pass) == 0){
         CmdLCD(GOTO_LINE1_POS0);
         StrLCD("PRESENT PASS");
@@ -346,63 +273,35 @@ void change_password(){
     else{
         i = 0;
         CmdLCD(CLEAR_LCD);
-        CmdLCD(GOTO_LINE1_POS0);
-        CharLCD(0);
         CmdLCD(GOTO_LINE1_POS0+2);
         StrLCD("RE-ENTER PASS");
-        BuildCGRAM((u8*)EyeLUT,8);
-        while(i<4){
-            if((visible==0) && (i!=0)){
-                CmdLCD(GOTO_LINE2_POS0 + 11);
-                CharLCD(0);
-                CmdLCD(GOTO_LINE2_POS0 + 12);
-                StrLCD("SHOW");
-            }
-            else if((visible==1) && (i!=0)){
-                CmdLCD(GOTO_LINE2_POS0 + 11);
-                CharLCD(0);
-                CmdLCD(GOTO_LINE2_POS0 + 12);
-                StrLCD("HIDE");
-            }
-        CmdLCD(GOTO_LINE2_POS0 + i);
-        key = KeyScan();
-        if(key == '+'){
-            while(ColScan()==0);
-            visible = !visible;
-            CmdLCD(GOTO_LINE2_POS0);
-            for(j = 0; j < i; j++){
-                if(visible)
-                    CharLCD(pass[j]);
-                else
-                    CharLCD('*'); 
-            }
+        // while(i<4){
+        while(1){
             CmdLCD(GOTO_LINE2_POS0 + i);
-            continue;
-        }
-        if(key >= '0' && key <= '9'){
-            repass[i] = key;
-            if (visible)
-                CharLCD(key); 
-            else
+            key = KeyScan();
+            if(key >= '0' && key <= '9'){
+                repass[i] = key;
                 CharLCD('*');
-            i++;
+                i++;
+            }
+            else if((key == 'C')&&(i>0)){
+                i--;
+                repass[i]='\0';
+                CmdLCD(GOTO_LINE2_POS0+i);
+                CharLCD(' ');
+                CmdLCD(GOTO_LINE2_POS0+i);
+            }
+            else if(key=='+') break;
+            while(ColScan()==0);
         }
-        else if((key == 'C')&&(i>0)){
-            i--;
-            repass[i]='\0';
-            CmdLCD(GOTO_LINE2_POS0+i);
-            CharLCD(' ');
-            CmdLCD(GOTO_LINE2_POS0+i);
-        }
-        while(ColScan()==0);
-    }
-    repass[i]='\0';
+        repass[i]='\0';
+        do{
+            key=KeyScan();
+            while(ColScan()==0);
+        }while(key!='+');
         if (strcmp(pass, repass) == 0){
             strcpy(password, pass);
             CmdLCD(CLEAR_LCD);
-            BuildCGRAM((u8*)SuccessLUT,8);
-            CmdLCD(GOTO_LINE1_POS0);
-            CharLCD(0);
             CmdLCD(GOTO_LINE1_POS0+2);
             StrLCD("PASSWORD");
             CmdLCD(GOTO_LINE2_POS0);
@@ -411,9 +310,6 @@ void change_password(){
             CmdLCD(CLEAR_LCD);
         }
         else{
-            BuildCGRAM((u8*)WarningLUT,8);
-            CmdLCD(GOTO_LINE1_POS0);
-            CharLCD(0);
             CmdLCD(GOTO_LINE1_POS0+2);
             StrLCD("NEW PASS RE ");
             CmdLCD(GOTO_LINE2_POS0);
@@ -448,7 +344,10 @@ void change_date(){
                 CharLCD(' ');
                 CmdLCD(GOTO_LINE2_POS0  + temp);
             }
-            while (ColScan() == 0);
+            else if(key=='+'){
+                break;
+            }
+            while(ColScan() == 0);
         }
         str[temp] = '\0'; 
         var=my_atoi(str);
@@ -473,6 +372,9 @@ void change_date(){
                 CmdLCD(GOTO_LINE2_POS0 + temp);
                 CharLCD(' ');
                 CmdLCD(GOTO_LINE2_POS0  + temp);
+            }
+            else if(key=='+'){
+                break;
             }
             while (ColScan() == 0);
         }
@@ -501,14 +403,17 @@ void change_date(){
         }
         while (ColScan() == 0);
     }
-    str[temp] = '\0';         
+    str[temp] = '\0';  
+    do{
+        key=KeyScan();
+        while(ColScan()==0);
+    }while(key!='+'); 
     year=my_atoi(str);
     do{
         CmdLCD(CLEAR_LCD);
         StrLCD("0:S 1:M 2:T 3:W");
         CmdLCD(GOTO_LINE2_POS0);
         StrLCD("4:T 5:F 6:S");
-        delay_ms(200);
         key=KeyScan();
         while(ColScan()==0);
         day=key-'0';
@@ -516,9 +421,6 @@ void change_date(){
     SetRTCDateInfo(date,month,year);
     SetRTCDay(day);
     CmdLCD(CLEAR_LCD);
-    BuildCGRAM((u8*)SuccessLUT,8);
-    CmdLCD(GOTO_LINE1_POS0);
-    CharLCD(0);
     CmdLCD(GOTO_LINE1_POS0+2);
     StrLCD("DATE UPDATED");
     delay_ms(500);
@@ -537,7 +439,7 @@ void change_working_hours(){
         return;
     }
     CmdLCD(CLEAR_LCD);
-    StrLCD("ENTR ETRY HRS-HH");
+    StrLCD("ENTY ETRY HRS-HH");
     temp=0;
     CmdLCD(GOTO_LINE2_POS0+temp);
     while(temp<2){
@@ -553,6 +455,9 @@ void change_working_hours(){
             CmdLCD(GOTO_LINE2_POS0 + temp);
             CharLCD(' ');
             CmdLCD(GOTO_LINE2_POS0  + temp);
+        }
+        else if(key=='+'&& temp > 0){
+            break;
         }
         while (ColScan() == 0);
     }
@@ -560,7 +465,7 @@ void change_working_hours(){
     EnHr=my_atoi(str);
 
     CmdLCD(CLEAR_LCD);
-    StrLCD("ENTR ETRY MIN-MM ");
+    StrLCD("ENTY ETRY MIN-MM ");
     temp=0;
     CmdLCD(GOTO_LINE2_POS0+temp);
     while(temp<2){
@@ -576,6 +481,9 @@ void change_working_hours(){
             CmdLCD(GOTO_LINE2_POS0 + temp);
             CharLCD(' ');
             CmdLCD(GOTO_LINE2_POS0  + temp);
+        }
+        else if(key=='+'&& temp > 0){
+            break;
         }
         while (ColScan() == 0);
     }
@@ -584,7 +492,7 @@ void change_working_hours(){
     EnMin=temp;
 
     CmdLCD(CLEAR_LCD);
-    StrLCD("EXT ETRY HRS-HH");
+    StrLCD("EXT HRS-HH");
     temp=0;
     CmdLCD(GOTO_LINE2_POS0+temp);
     while(temp<2){
@@ -600,6 +508,9 @@ void change_working_hours(){
             CmdLCD(GOTO_LINE2_POS0 + temp);
             CharLCD(' ');
             CmdLCD(GOTO_LINE2_POS0  + temp);
+        }
+        else if(key=='+'&& temp > 0){
+            break;
         }
         while (ColScan() == 0);
     }
@@ -607,7 +518,7 @@ void change_working_hours(){
     ExHr=my_atoi(str);
 
     CmdLCD(CLEAR_LCD);
-    StrLCD("ENTR ETRY MIN-MM");
+    StrLCD("EXT MIN-MM");
     temp=0;
     CmdLCD(GOTO_LINE2_POS0+temp);
     while(temp<2){
@@ -624,16 +535,15 @@ void change_working_hours(){
             CharLCD(' ');
             CmdLCD(GOTO_LINE2_POS0  + temp);
         }
+        else if(key=='+'&& temp > 0){
+            break;
+        }
         while (ColScan() == 0);
     }
     str[temp] = '\0'; 
     ExMin=my_atoi(str);
-
     CmdLCD(CLEAR_LCD);
-    BuildCGRAM((u8*)SuccessLUT,8);
     CmdLCD(GOTO_LINE1_POS0);
-    CharLCD(0);
-    CmdLCD(GOTO_LINE1_POS0+2);
     StrLCD("EMP WORKING");
     CmdLCD(GOTO_LINE2_POS0);
     StrLCD("HOURS UPDATED");
@@ -669,9 +579,6 @@ void open_menu(){
                 change_password();
             }
             else{
-                BuildCGRAM((u8*)WarningLUT,8);
-                CmdLCD(GOTO_LINE1_POS0);
-                CharLCD(0);
                 CmdLCD(GOTO_LINE1_POS0+2);
                 StrLCD("NOT AUTHORIZED");
                 CmdLCD(GOTO_LINE2_POS0);
@@ -690,9 +597,6 @@ void open_menu(){
                 }
                 else{
                     CmdLCD(CLEAR_LCD);
-                    BuildCGRAM((u8 *)ClockLUT, 8);
-                    CmdLCD(GOTO_LINE1_POS0);
-                    CharLCD(0);
                     CmdLCD(GOTO_LINE1_POS0 + 2);
                     StrLCD("ENTRY TIME");
                     CmdLCD(GOTO_LINE2_POS0);
@@ -715,6 +619,11 @@ void open_menu(){
 
 void eint0_isr(void) __irq{
     IOSET0 = 1<<26;
+    // while(1){
+    //     IOSET0 = 1<<26;
+    //     IOCLR0 = 1<<26;
+    //     delay_ms(200);
+    // }
     CmdLCD(CLEAR_LCD);
     CmdLCD(GOTO_LINE1_POS0);
     StrLCD("   SHOW MENU   ");
@@ -772,5 +681,7 @@ main(){
         }
     }
 }
+
+
 
 
